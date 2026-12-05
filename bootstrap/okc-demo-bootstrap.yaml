@@ -120,6 +120,23 @@ spec:
       destination:
         server: '{{.server}}'
         namespace: okc-demo
+      # OpenShift Virtualization fills in and rewrites some VM fields after Argo CD applies it
+      # (MAC addresses, firmware IDs, machine type, resource requests for hot-plug, ...).
+      # Ignore those so the apps show Synced; the demo fields (sockets, cores, guest) are still tracked.
+      ignoreDifferences:
+        - group: kubevirt.io
+          kind: VirtualMachine
+          jqPathExpressions:
+            - .metadata.annotations."kubemacpool.io/transaction-timestamp"
+            - .spec.template.spec.domain.devices.interfaces[]?.macAddress
+            - .spec.template.spec.domain.firmware
+            - .spec.template.spec.domain.machine
+            - .spec.template.spec.domain.resources
+            - .spec.template.spec.architecture
+            - .spec.dataVolumeTemplates[]?.metadata.creationTimestamp
+            - .spec.dataVolumeTemplates[]?.spec.storage.storageClassName
+            - .spec.dataVolumeTemplates[]?.spec.storage.volumeMode
+            - .spec.dataVolumeTemplates[]?.spec.storage.accessModes
       syncPolicy:
         automated:
           prune: true
@@ -127,3 +144,4 @@ spec:
         syncOptions:
           - CreateNamespace=true
           - ServerSideApply=true
+          - RespectIgnoreDifferences=true
