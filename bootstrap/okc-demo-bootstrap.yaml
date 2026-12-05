@@ -1,0 +1,102 @@
+# Apply ONCE on the ACM hub:   oc apply -f bootstrap/okc-demo-bootstrap.yaml
+#
+# Wires the hub's OpenShift GitOps (Argo CD) to ACM so that every managed
+# cluster labeled okc-demo=true (here: local-cluster and the nested
+# OpenShift Virtualization cluster) gets the VM from this repo's vm/ folder.
+---
+# 1. Let the openshift-gitops namespace use ACM's built-in "global" cluster set
+#    (it contains every managed cluster, including local-cluster)
+apiVersion: cluster.open-cluster-management.io/v1beta2
+kind: ManagedClusterSetBinding
+metadata:
+  name: global
+  namespace: openshift-gitops
+spec:
+  clusterSet: global
+---
+# 2. On the hub itself, let the hub's Argo CD manage the demo namespace
+#    (needed when local-cluster is one of the targets)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: okc-demo
+  labels:
+    argocd.argoproj.io/managed-by: openshift-gitops
+---
+# 3. Pick the clusters: every managed cluster labeled okc-demo=true
+#    (label local-cluster and the nested cluster - see README)
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata:
+  name: okc-demo-placement
+  namespace: openshift-gitops
+spec:
+  clusterSets:
+    - global
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchLabels:
+            okc-demo: "true"
+---
+# 4. Register the placed clusters in the hub's Argo CD
+apiVersion: apps.open-cluster-management.io/v1beta1
+kind: GitOpsCluster
+metadata:
+  name: okc-demo-gitops
+  namespace: openshift-gitops
+spec:
+  argoServer:
+    cluster: local-cluster
+    argoNamespace: openshift-gitops
+  placementRef:
+    kind: Placement
+    apiVersion: cluster.open-cluster-management.io/v1beta1
+    name: okc-demo-placement
+---
+# 5. Tells the ApplicationSet how to read ACM placement decisions
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: acm-placement
+  namespace: openshift-gitops
+data:
+  apiVersion: cluster.open-cluster-management.io/v1beta1
+  kind: placementdecisions
+  statusListKey: decisions
+  matchKey: clusterName
+---
+# 6. One Argo CD Application per placed cluster, auto-synced from git
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: okc-demo-vm
+  namespace: openshift-gitops
+spec:
+  goTemplate: true
+  generators:
+    - clusterDecisionResource:
+        configMapRef: acm-placement
+        labelSelector:
+          matchLabels:
+            cluster.open-cluster-management.io/placement: okc-demo-placement
+        requeueAfterSeconds: 180
+  template:
+    metadata:
+      name: 'okc-demo-vm-{{.name}}'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/rgupta1234/OKC-demo.git
+        targetRevision: main
+        path: vm
+      destination:
+        server: '{{.server}}'
+        namespace: okc-demo
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
