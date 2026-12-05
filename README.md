@@ -29,21 +29,52 @@ running VM is resized within about 3 minutes, with no manual step.
 - ACM hub with OpenShift GitOps installed (namespace `openshift-gitops`)
 - Both clusters have OpenShift Virtualization installed and a default StorageClass
   (RWX-capable storage lets CPU/memory changes apply live; otherwise the VM needs a restart)
+- For a hosted control plane cluster on OpenShift Virtualization (such as `managed-hcp`), its
+  workers are themselves VMs, so the demo VM runs nested: the hub must allow nested
+  virtualization for the worker VMs, and OpenShift Virtualization must be installed on the
+  hosted cluster too
 
 ## Setup (once)
 
-```bash
-# On the NEW cluster: get its API URL and a token
-oc whoami --show-server
-oc whoami -t
+All commands run on the **HUB**:
 
-# On the HUB:
+```bash
 git clone https://github.com/rgupta1234/OKC-demo.git && cd OKC-demo
-./scripts/import-cluster.sh okc-cluster <api-url> <token>
+```
+
+**1. Add the second cluster to the demo.** Pick the case that fits:
+
+- **A. ACM already manages it** - for example the hosted control plane cluster `managed-hcp`,
+  created from ACM on OpenShift Virtualization. It is already imported, so no API URL or token
+  is needed; the script only labels it:
+
+  ```bash
+  ./scripts/import-cluster.sh managed-hcp
+  ```
+
+- **B. ACM does not know it yet** - the script imports it with a one-time token:
+
+  ```bash
+  # On the NEW cluster, from your own terminal (not its web terminal):
+  oc whoami --show-server      # external API URL, e.g. https://api.<cluster>.<domain>:6443
+  TOKEN=$(oc whoami -t)
+
+  # On the HUB:
+  ./scripts/import-cluster.sh okc-cluster https://api.<cluster>.<domain>:6443 "$TOKEN"
+  ```
+
+  Use the cluster's **external** API URL. Inside a web terminal on that cluster,
+  `oc whoami --show-server` prints the in-cluster service address (such as `https://172.31.0.1:443`),
+  which the hub cannot reach. Never commit the token; after the cluster shows `AVAILABLE True`,
+  revoke it with `oc logout` on the new cluster.
+
+**2. Wire Argo CD to ACM:**
+
+```bash
 oc apply -f bootstrap/okc-demo-bootstrap.yaml
 
-# Argo CD should now show one application per cluster:
-#   okc-demo-vm-local-cluster   and   okc-demo-vm-okc-cluster
+# Argo CD should now show one application per cluster, for example:
+#   okc-demo-vm-local-cluster   and   okc-demo-vm-managed-hcp
 oc get applications -n openshift-gitops
 
 # Argo CD must know both clusters (ACM's GitOpsCluster registers them):
