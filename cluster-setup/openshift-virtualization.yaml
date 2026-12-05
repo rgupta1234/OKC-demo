@@ -1,0 +1,56 @@
+# Install OpenShift Virtualization on a cluster that does not have it yet
+# (for example the hosted cluster managed-hcp).
+#
+# Apply on THAT cluster (its own web terminal, or from the hub with its kubeconfig):
+#   oc apply -f cluster-setup/openshift-virtualization.yaml
+#
+# The last document (HyperConverged) only exists once the operator has installed, so the
+# first apply reports `no matches for kind "HyperConverged"`. That is expected:
+# wait 2-5 minutes until the operator shows Succeeded, then apply the same file again:
+#   oc get csv -n openshift-cnv
+#   oc apply -f cluster-setup/openshift-virtualization.yaml
+#   oc wait hyperconverged kubevirt-hyperconverged -n openshift-cnv --for=condition=Available --timeout=15m
+#
+# VM disks and the built-in boot images (the demo uses "fedora") need a default StorageClass:
+#   oc get storageclass
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshift-cnv
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: kubevirt-hyperconverged-group
+  namespace: openshift-cnv
+spec:
+  targetNamespaces:
+    - openshift-cnv
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: hco-operatorhub
+  namespace: openshift-cnv
+spec:
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  name: kubevirt-hyperconverged
+  channel: stable
+  installPlanApproval: Automatic
+---
+apiVersion: hco.kubevirt.io/v1beta1
+kind: HyperConverged
+metadata:
+  name: kubevirt-hyperconverged
+  namespace: openshift-cnv
+  annotations:
+    # Software emulation: lets VMs run on workers WITHOUT /dev/kvm, such as the worker VMs
+    # of a hosted control plane cluster on OpenShift Virtualization when nested
+    # virtualization is not available. Slow, but fine for a demo.
+    # Check after install - if every node shows 0 or nothing, keep this line:
+    #   oc get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.allocatable.devices\.kubevirt\.io/kvm}{"\n"}{end}'
+    # On clusters with real KVM (bare metal), delete this annotation.
+    kubevirt.kubevirt.io/jsonpatch: '[{"op":"add","path":"/spec/configuration/developerConfiguration/useEmulation","value":true}]'
+spec: {}

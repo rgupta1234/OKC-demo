@@ -22,6 +22,7 @@ running VM is resized within about 3 minutes, with no manual step.
 |---|---|
 | `vm/okc-demo-vm.yaml` | The VM. **Edit this file during the demo.** |
 | `bootstrap/okc-demo-bootstrap.yaml` | One-time hub setup: ClusterSetBinding, Placement, GitOpsCluster, RBAC for the ApplicationSet controller, ApplicationSet |
+| `cluster-setup/openshift-virtualization.yaml` | Installs OpenShift Virtualization on a cluster that lacks it (e.g. `managed-hcp`); apply on that cluster |
 | `scripts/import-cluster.sh` | Imports the nested cluster into ACM and labels both clusters `okc-demo=true` |
 
 ## Prerequisites
@@ -32,7 +33,7 @@ running VM is resized within about 3 minutes, with no manual step.
 - For a hosted control plane cluster on OpenShift Virtualization (such as `managed-hcp`), its
   workers are themselves VMs, so the demo VM runs nested: the hub must allow nested
   virtualization for the worker VMs, and OpenShift Virtualization must be installed on the
-  hosted cluster too
+  hosted cluster too (`cluster-setup/openshift-virtualization.yaml`, see the comments at its top)
 
 ## Setup (once)
 
