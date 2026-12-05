@@ -36,50 +36,24 @@ running VM is resized within about 3 minutes, with no manual step.
 
 ## Setup (once)
 
-All commands run on the **HUB**:
-
 ```bash
+# On the HUB (managed-hcp was created from ACM, so it is already imported:
+# no API URL or token needed - the script just labels it okc-demo=true)
 git clone https://github.com/rgupta1234/OKC-demo.git && cd OKC-demo
-```
-
-**1. Add the second cluster to the demo.** Pick the case that fits:
-
-- **A. ACM already manages it** - for example the hosted control plane cluster `managed-hcp`,
-  created from ACM on OpenShift Virtualization. It is already imported, so no API URL or token
-  is needed; the script only labels it:
-
-  ```bash
-  ./scripts/import-cluster.sh managed-hcp
-  ```
-
-- **B. ACM does not know it yet** - the script imports it with a one-time token:
-
-  ```bash
-  # On the NEW cluster, from your own terminal (not its web terminal):
-  oc whoami --show-server      # external API URL, e.g. https://api.<cluster>.<domain>:6443
-  TOKEN=$(oc whoami -t)
-
-  # On the HUB:
-  ./scripts/import-cluster.sh okc-cluster https://api.<cluster>.<domain>:6443 "$TOKEN"
-  ```
-
-  Use the cluster's **external** API URL. Inside a web terminal on that cluster,
-  `oc whoami --show-server` prints the in-cluster service address (such as `https://172.31.0.1:443`),
-  which the hub cannot reach. Never commit the token; after the cluster shows `AVAILABLE True`,
-  revoke it with `oc logout` on the new cluster.
-
-**2. Wire Argo CD to ACM:**
-
-```bash
+./scripts/import-cluster.sh managed-hcp
 oc apply -f bootstrap/okc-demo-bootstrap.yaml
 
-# Argo CD should now show one application per cluster, for example:
+# Argo CD should now show one application per cluster:
 #   okc-demo-vm-local-cluster   and   okc-demo-vm-managed-hcp
 oc get applications -n openshift-gitops
 
 # Argo CD must know both clusters (ACM's GitOpsCluster registers them):
 oc get secrets -n openshift-gitops -l argocd.argoproj.io/secret-type=cluster
 ```
+
+To use a cluster ACM does not manage yet, pass its external API URL and a one-time token
+(`oc whoami -t` on that cluster) instead: `./scripts/import-cluster.sh okc-cluster <api-url> "$TOKEN"`.
+Never commit the token, and revoke it with `oc logout` once the cluster shows `AVAILABLE True`.
 
 The VM `okc-demo/okc-demo-vm` is created on both clusters (login `fedora` / `okc-demo`).
 
