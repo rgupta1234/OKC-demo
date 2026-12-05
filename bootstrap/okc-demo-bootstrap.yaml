@@ -66,7 +66,34 @@ data:
   statusListKey: decisions
   matchKey: clusterName
 ---
-# 6. One Argo CD Application per placed cluster, auto-synced from git
+# 6. Let the ApplicationSet controller read ACM placement decisions
+#    (newer OpenShift GitOps versions do not grant this by default; without it the
+#    ApplicationSet fails with "cannot list resource placementdecisions" and creates no apps)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: acm-placementdecisions-reader
+  namespace: openshift-gitops
+rules:
+  - apiGroups: ["cluster.open-cluster-management.io"]
+    resources: ["placementdecisions"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: acm-placementdecisions-reader
+  namespace: openshift-gitops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: acm-placementdecisions-reader
+subjects:
+  - kind: ServiceAccount
+    name: openshift-gitops-applicationset-controller
+    namespace: openshift-gitops
+---
+# 7. One Argo CD Application per placed cluster, auto-synced from git
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:

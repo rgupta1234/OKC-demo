@@ -21,7 +21,7 @@ running VM is resized within about 3 minutes, with no manual step.
 | Path | What it is |
 |---|---|
 | `vm/okc-demo-vm.yaml` | The VM. **Edit this file during the demo.** |
-| `bootstrap/okc-demo-bootstrap.yaml` | One-time hub setup: ClusterSetBinding, Placement, GitOpsCluster, ApplicationSet |
+| `bootstrap/okc-demo-bootstrap.yaml` | One-time hub setup: ClusterSetBinding, Placement, GitOpsCluster, RBAC for the ApplicationSet controller, ApplicationSet |
 | `scripts/import-cluster.sh` | Imports the nested cluster into ACM and labels both clusters `okc-demo=true` |
 
 ## Prerequisites
