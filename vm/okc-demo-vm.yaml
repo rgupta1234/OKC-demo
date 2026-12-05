@@ -32,7 +32,7 @@ spec:
       domain:
         cpu:
           sockets: 1          # DEMO: change to 2 (up to maxSockets)
-          cores: 1
+          cores: 2
           threads: 1
           maxSockets: 4       # hot-plug ceiling for CPU
         memory:
